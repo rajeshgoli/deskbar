@@ -3,7 +3,6 @@ import ApplicationServices
 import Combine
 
 final class RunningAppTrayView: NSStackView {
-    private static let iconWidth: CGFloat = 24
     private static let iconSpacing: CGFloat = 4
     private static let overflowButtonWidth: CGFloat = 24
     private static let dividerWidth: CGFloat = 1
@@ -192,13 +191,18 @@ final class RunningAppTrayView: NSStackView {
     }
 
     func plannedContentWidth(visibleApplicationCapacity: Int?) -> CGFloat {
-        let itemCount = plannedIconItemCount(visibleApplicationCapacity: visibleApplicationCapacity)
-        guard itemCount > 0 else {
-            return 0
-        }
+        let visible = normalizedVisibleApplicationCapacity(visibleApplicationCapacity) ?? currentApplications.count
+        let overflow = visible < currentApplications.count || !settings.hiddenTrayApps.isEmpty
+        let widget = shouldShowCollapsedSystemResourceWidget
+        let icons = currentMinimizedWindows.count + visible
+        let count = icons + (overflow ? 1 : 0) + (widget ? 1 : 0)
+        guard count > 0 else { return 0 }
 
-        let iconWidth = CGFloat(itemCount) * Self.iconWidth + CGFloat(itemCount - 1) * Self.iconSpacing
-        return ceil(Self.dividerWidth + spacing + iconWidth)
+        // Only app and window icons grow. The overflow button and resource widget keep their own widths.
+        let controls = (overflow ? Self.overflowButtonWidth : 0)
+            + (widget ? collapsedSystemResourceWidgetView.intrinsicContentSize.width : 0)
+        return ceil(Self.dividerWidth + spacing + CGFloat(icons) * settings.effectiveIconSize
+                    + controls + CGFloat(count - 1) * Self.iconSpacing)
     }
 
     func minimumOverflowContentWidth() -> CGFloat {
@@ -303,7 +307,7 @@ final class RunningAppTrayView: NSStackView {
 
         for windowInfo in minimizedWindows {
             iconsStackView.addArrangedSubview(
-                MinimizedWindowTrayIconView(windowInfo: windowInfo) { [weak self] window in
+                MinimizedWindowTrayIconView(windowInfo: windowInfo, iconSize: settings.effectiveIconSize) { [weak self] window in
                     self?.activateWindow?(window)
                 }
             )
@@ -320,6 +324,7 @@ final class RunningAppTrayView: NSStackView {
             }
             let iconView = TrayIconView(
                 application: application,
+                iconSize: settings.effectiveIconSize,
                 pinnedAppManager: pinnedAppManager,
                 hideFromTray: hideFromTray
             )
@@ -353,28 +358,8 @@ final class RunningAppTrayView: NSStackView {
 
         NSLayoutConstraint.activate([
             overflowButton.widthAnchor.constraint(equalToConstant: Self.overflowButtonWidth),
-            overflowButton.heightAnchor.constraint(equalToConstant: Self.iconWidth)
+            overflowButton.heightAnchor.constraint(equalToConstant: Self.overflowButtonWidth)
         ])
-    }
-
-    private func plannedIconItemCount(visibleApplicationCapacity: Int?) -> Int {
-        let appCount = currentApplications.count
-        let visibleAppCount = normalizedVisibleApplicationCapacity(visibleApplicationCapacity) ?? appCount
-        let hiddenAppCount = max(0, appCount - visibleAppCount)
-
-        var itemCount = 0
-        if shouldShowCollapsedSystemResourceWidget {
-            itemCount += 1
-        }
-        // Minimized windows are the only way back to those windows, so they always stay visible
-        // rather than being folded into the overflow menu.
-        itemCount += currentMinimizedWindows.count
-        itemCount += visibleAppCount
-        // Keep a way to restore icons even when every app is hidden, including apps not running.
-        if hiddenAppCount > 0 || !settings.hiddenTrayApps.isEmpty {
-            itemCount += 1
-        }
-        return itemCount
     }
 
     private func normalizedVisibleApplicationCapacity(_ capacity: Int?) -> Int? {
@@ -402,7 +387,7 @@ final class RunningAppTrayView: NSStackView {
         let menuLabel = settings.hiddenTrayApps.isEmpty ? "More tray apps" : "More tray apps / Show Hidden Apps"
         overflowButton.toolTip = menuLabel
         overflowButton.setAccessibilityLabel(menuLabel)
-        dividerView.isHidden = plannedIconItemCount(visibleApplicationCapacity: visibleApplicationCapacity) == 0
+        dividerView.isHidden = preferredContentWidth() == 0
     }
 
     @objc

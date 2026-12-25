@@ -34,6 +34,8 @@ enum AppsLauncherShortcut: String, CaseIterable {
 
 class TaskbarSettings: ObservableObject {
     static let defaultTaskbarHeight: CGFloat = 40
+    static let iconSizeRange: ClosedRange<CGFloat> = 24...48
+    static let defaultIconSize: CGFloat = 24
     static let defaultTitleFontSize: CGFloat = 12
     static let defaultMaxTaskWidth: CGFloat = 200
     static let defaultThumbnailSize: CGFloat = 200
@@ -43,6 +45,29 @@ class TaskbarSettings: ObservableObject {
     @Published var taskbarHeight: CGFloat {
         didSet { defaults.set(taskbarHeight, forKey: "taskbarHeight") }
     }
+
+    @Published private(set) var iconSize: CGFloat {
+        didSet { defaults.set(iconSize, forKey: "iconSize") }
+    }
+
+    private static func normalizedIconSize(_ size: CGFloat) -> CGFloat {
+        guard size.isFinite else { return defaultIconSize }
+        return min(iconSizeRange.upperBound, max(iconSizeRange.lowerBound, size.rounded()))
+    }
+
+    func setIconSize(_ size: CGFloat) {
+        let value = Self.normalizedIconSize(size)
+        if iconSize != value { iconSize = value }
+    }
+
+    // Preserve the requested size when the user temporarily makes the bar shorter.
+    static func displayedIconSize(_ requested: CGFloat, height: CGFloat) -> CGFloat {
+        min(requested, max(iconSizeRange.lowerBound, floor(height) - 8))
+    }
+
+    var effectiveIconSize: CGFloat { Self.displayedIconSize(iconSize, height: taskbarHeight) }
+    var buttonHeight: CGFloat { effectiveIconSize + 8 }
+    var launcherWidth: CGFloat { effectiveIconSize + 12 }
 
     @Published var titleFontSize: CGFloat {
         didSet { defaults.set(titleFontSize, forKey: "titleFontSize") }
@@ -208,6 +233,8 @@ class TaskbarSettings: ObservableObject {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         taskbarHeight = defaults.object(forKey: "taskbarHeight") as? CGFloat ?? Self.defaultTaskbarHeight
+        let savedIconSize = defaults.object(forKey: "iconSize") as? NSNumber
+        iconSize = Self.normalizedIconSize(savedIconSize.map { CGFloat($0.doubleValue) } ?? Self.defaultIconSize)
         titleFontSize = defaults.object(forKey: "titleFontSize") as? CGFloat ?? Self.defaultTitleFontSize
         maxTaskWidth = defaults.object(forKey: "maxTaskWidth") as? CGFloat ?? Self.defaultMaxTaskWidth
         showTitles = defaults.object(forKey: "showTitles") as? Bool ?? true
@@ -294,6 +321,7 @@ class TaskbarSettings: ObservableObject {
 
     func resetAppearanceSlidersToDefaults() {
         taskbarHeight = Self.defaultTaskbarHeight
+        setIconSize(Self.defaultIconSize)
         titleFontSize = Self.defaultTitleFontSize
         maxTaskWidth = Self.defaultMaxTaskWidth
         thumbnailSize = Self.defaultThumbnailSize

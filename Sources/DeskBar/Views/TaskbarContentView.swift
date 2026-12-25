@@ -32,7 +32,7 @@ final class TaskbarContentView: NSView {
     private let rightTaskZoneSeparatorView = TaskZoneSeparatorView()
     private let clusterLeadingSpacerView = TaskZoneFlexibleSpacerView()
     private let clusterTrailingSpacerView = TaskZoneFlexibleSpacerView()
-    private let minimumZoneContentHeight: CGFloat = 32
+    private var minimumZoneContentHeight: CGFloat { settings.buttonHeight }
     private let taskZoneItemSpacing: CGFloat = 8
     private let taskZoneGroupSpacing: CGFloat = 12
     private let compactTaskZoneSpacerWidth: CGFloat = 8
@@ -581,6 +581,25 @@ final class TaskbarContentView: NSView {
             }
             .store(in: &cancellables)
 
+        // Icon constraints belong to the cached buttons. Recreate only those views
+        // on a size change, retaining the panel, ordering and expanded group.
+        settings.$iconSize.combineLatest(settings.$taskbarHeight)
+            .map { TaskbarSettings.displayedIconSize($0, height: $1) }
+            .removeDuplicates()
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                self.removeStaleTaskItemViews(retaining: [])
+                self.launcherZoneView.refresh()
+                self.runningAppTrayView.refresh()
+                self.rebuildTaskZone()
+                self.updateTaskbarLayout()
+                self.lastAppliedTaskZoneContainerWidth = nil
+                self.applyResponsiveWidthCaps()
+            }
+            .store(in: &cancellables)
+
         settings.$taskbarHeight
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
@@ -894,7 +913,7 @@ final class TaskbarContentView: NSView {
                 await thumbnailService?.captureThumbnail(windowID: cgWindowID)
             }
         }
-        buttonView.heightAnchor.constraint(equalToConstant: 32).isActive = true
+        buttonView.heightAnchor.constraint(equalToConstant: settings.buttonHeight).isActive = true
         taskItemViews[itemID] = buttonView
         return buttonView
     }
@@ -1961,7 +1980,8 @@ final class TaskbarContentView: NSView {
                 maxWidth: settings.maxTaskWidth,
                 showsTitles: settings.showTitles,
                 showsPluginActionButton: smPluginMenuConfiguration(for: window)?.showsActionButton == true,
-                isAgentWindow: smAnnotation(for: window) != nil
+                isAgentWindow: smAnnotation(for: window) != nil,
+                iconSize: settings.effectiveIconSize
             )
 
             return partialResult + textWidth + taskZoneItemSpacing
@@ -2469,10 +2489,10 @@ private final class TaskZoneGroupButtonView: NSView, NSDraggingSource {
 
     override var intrinsicContentSize: NSSize {
         if showsActivityOverlay, runtimeState.activitySummary != nil {
-            return NSSize(width: 140, height: 32)
+            return NSSize(width: 116 + settings.effectiveIconSize, height: settings.buttonHeight)
         }
 
-        return NSSize(width: 40, height: 32)
+        return NSSize(width: settings.effectiveIconSize + 16, height: settings.buttonHeight)
     }
 
     override func layout() {
@@ -2609,8 +2629,8 @@ private final class TaskZoneGroupButtonView: NSView, NSDraggingSource {
         self.dropIndicatorTrailingConstraint = dropIndicatorTrailingConstraint
 
         NSLayoutConstraint.activate([
-            widthAnchor.constraint(greaterThanOrEqualToConstant: 40),
-            heightAnchor.constraint(equalToConstant: 32),
+            widthAnchor.constraint(greaterThanOrEqualToConstant: settings.effectiveIconSize + 16),
+            heightAnchor.constraint(equalToConstant: settings.buttonHeight),
 
             statusIndicatorView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 3),
             statusIndicatorView.topAnchor.constraint(equalTo: topAnchor, constant: 6),
@@ -2619,8 +2639,8 @@ private final class TaskZoneGroupButtonView: NSView, NSDraggingSource {
 
             iconView.centerXAnchor.constraint(equalTo: centerXAnchor),
             iconView.centerYAnchor.constraint(equalTo: centerYAnchor),
-            iconView.widthAnchor.constraint(equalToConstant: 24),
-            iconView.heightAnchor.constraint(equalToConstant: 24),
+            iconView.widthAnchor.constraint(equalToConstant: settings.effectiveIconSize),
+            iconView.heightAnchor.constraint(equalToConstant: settings.effectiveIconSize),
 
             activityBadgeView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
             activityBadgeView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
@@ -2956,7 +2976,6 @@ private final class TaskZoneGroupContainerView: NSView {
             stackView.bottomAnchor.constraint(equalTo: bottomAnchor)
         ])
 
-        headerView.heightAnchor.constraint(equalToConstant: 32).isActive = true
         update(
             group: group,
             frontmostPID: frontmostPID,
@@ -3055,7 +3074,7 @@ private final class TaskZoneGroupContainerView: NSView {
                     ) { [windowActivationHandler] windowInfo in
                         windowActivationHandler(windowInfo)
                     }
-                    newButtonView.heightAnchor.constraint(equalToConstant: 32).isActive = true
+                    newButtonView.heightAnchor.constraint(equalToConstant: settings.buttonHeight).isActive = true
                     childViews[windowID] = newButtonView
                     buttonView = newButtonView
                 }

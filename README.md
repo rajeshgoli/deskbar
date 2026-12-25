@@ -139,11 +139,13 @@ Accessible via the gear icon in the menu bar.
 | Tab | Options |
 |-----|---------|
 | General | Start at login, Dock mode |
-| Appearance | DeskBar layout, taskbar height, font size, max button width, show titles, thumbnail size, reset sliders |
+| Appearance | DeskBar layout, taskbar height, icon size, font size, max button width, show titles, thumbnail size, reset sliders |
 | Behavior | Hover delay, group by app, drag reorder, middle-click closes, attention/progress indicators, activity mode, show over full-screen, multi-monitor, Alt-Tab / Option-Tab, Apps launcher shortcut |
 | Widgets | System resource widget on/off, display pinning, memory/CPU/GPU metric toggles |
 | Launcher | Manage pinned apps |
 | Blacklist | Manage hidden apps |
+
+**Icon size** adjusts taskbar, launcher, and tray icons from 24 to 48 pt. DeskBar leaves 4 pt above and below each icon. If the bar is too short, the slider shows the size in use alongside your selection. Raising the bar restores the selected size automatically.
 
 ## Requirements
 

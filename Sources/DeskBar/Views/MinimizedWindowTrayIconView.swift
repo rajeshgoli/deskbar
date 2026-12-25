@@ -4,14 +4,15 @@ import AppKit
 /// for a whole application, this represents one window: clicking it restores that window rather
 /// than activating the app.
 final class MinimizedWindowTrayIconView: NSView {
-    static let iconSize: CGFloat = 24
+    private let iconSize: CGFloat
 
     private let windowInfo: WindowInfo
     private let iconView = NSImageView()
     private let activate: (WindowInfo) -> Void
 
-    init(windowInfo: WindowInfo, activate: @escaping (WindowInfo) -> Void) {
+    init(windowInfo: WindowInfo, iconSize: CGFloat, activate: @escaping (WindowInfo) -> Void) {
         self.windowInfo = windowInfo
+        self.iconSize = iconSize
         self.activate = activate
         super.init(frame: .zero)
 
@@ -30,7 +31,7 @@ final class MinimizedWindowTrayIconView: NSView {
     }
 
     override var intrinsicContentSize: NSSize {
-        NSSize(width: Self.iconSize, height: Self.iconSize)
+        NSSize(width: iconSize, height: iconSize)
     }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
@@ -54,15 +55,15 @@ final class MinimizedWindowTrayIconView: NSView {
         iconView.imageScaling = .scaleProportionallyUpOrDown
         // Desaturated to read as parked rather than running, matching the minimized task button.
         iconView.image = windowInfo.icon?
-            .scaled(to: NSSize(width: Self.iconSize, height: Self.iconSize))
+            .scaled(to: NSSize(width: iconSize, height: iconSize))
             .desaturated()
         iconView.alphaValue = 0.75
 
         addSubview(iconView)
 
         NSLayoutConstraint.activate([
-            widthAnchor.constraint(equalToConstant: Self.iconSize),
-            heightAnchor.constraint(equalToConstant: Self.iconSize),
+            widthAnchor.constraint(equalToConstant: iconSize),
+            heightAnchor.constraint(equalToConstant: iconSize),
             iconView.leadingAnchor.constraint(equalTo: leadingAnchor),
             iconView.trailingAnchor.constraint(equalTo: trailingAnchor),
             iconView.topAnchor.constraint(equalTo: topAnchor),

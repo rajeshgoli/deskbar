@@ -143,9 +143,9 @@ final class LauncherZoneView: NSStackView {
 
         let icon: NSImage?
         if let appIcon = runningApplication?.icon {
-            icon = appIcon.scaled(to: NSSize(width: 32, height: 32))
+            icon = appIcon
         } else if let applicationURL = pinnedApp.applicationURL {
-            icon = NSWorkspace.shared.icon(forFile: applicationURL.path).scaled(to: NSSize(width: 32, height: 32))
+            icon = NSWorkspace.shared.icon(forFile: applicationURL.path)
         } else {
             icon = nil
         }
@@ -162,7 +162,7 @@ final class LauncherZoneView: NSStackView {
             view.removeFromSuperview()
         }
 
-        buttonsStackView.addArrangedSubview(AppsLauncherButtonView())
+        buttonsStackView.addArrangedSubview(AppsLauncherButtonView(settings: settings))
 
         let runningApplicationsByBundleIdentifier: [String: NSRunningApplication] =
             NSWorkspace.shared.runningApplications.reduce(into: [:]) { result, application in
@@ -384,7 +384,7 @@ private final class LauncherZoneButtonView: NSView, NSDraggingSource {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     override var intrinsicContentSize: NSSize {
-        NSSize(width: 36, height: 32)
+        NSSize(width: settings.launcherWidth, height: settings.buttonHeight)
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -463,13 +463,13 @@ private final class LauncherZoneButtonView: NSView, NSDraggingSource {
         self.dropIndicatorTrailingConstraint = dropIndicatorTrailingConstraint
 
         NSLayoutConstraint.activate([
-            widthAnchor.constraint(equalToConstant: 36),
-            heightAnchor.constraint(equalToConstant: 32),
+            widthAnchor.constraint(equalToConstant: settings.launcherWidth),
+            heightAnchor.constraint(equalToConstant: settings.buttonHeight),
 
             iconView.centerXAnchor.constraint(equalTo: centerXAnchor),
             iconView.centerYAnchor.constraint(equalTo: centerYAnchor),
-            iconView.widthAnchor.constraint(equalToConstant: 28),
-            iconView.heightAnchor.constraint(equalToConstant: 28),
+            iconView.widthAnchor.constraint(equalToConstant: settings.effectiveIconSize),
+            iconView.heightAnchor.constraint(equalToConstant: settings.effectiveIconSize),
 
             dropIndicatorView.topAnchor.constraint(equalTo: topAnchor, constant: 2),
             dropIndicatorView.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -2),

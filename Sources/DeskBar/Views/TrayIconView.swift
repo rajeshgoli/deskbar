@@ -7,14 +7,17 @@ final class TrayIconView: NSView {
     private let accessibilityService: AccessibilityService
     private let hideFromTray: (() -> Void)?
     private let iconView = NSImageView()
+    private let iconSize: CGFloat
 
     init(
         application: TrayApplicationInfo,
+        iconSize: CGFloat = TaskbarSettings.defaultIconSize,
         pinnedAppManager: PinnedAppManager,
         accessibilityService: AccessibilityService = AccessibilityService(),
         hideFromTray: (() -> Void)? = nil
     ) {
         self.application = application
+        self.iconSize = iconSize
         self.pinnedAppManager = pinnedAppManager
         self.accessibilityService = accessibilityService
         self.hideFromTray = hideFromTray
@@ -35,7 +38,7 @@ final class TrayIconView: NSView {
     }
 
     override var intrinsicContentSize: NSSize {
-        NSSize(width: 24, height: 24)
+        NSSize(width: iconSize, height: iconSize)
     }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
@@ -60,13 +63,13 @@ final class TrayIconView: NSView {
         iconView.translatesAutoresizingMaskIntoConstraints = false
         iconView.wantsLayer = true
         iconView.imageScaling = .scaleProportionallyUpOrDown
-        iconView.image = application.icon?.scaled(to: NSSize(width: 24, height: 24))
+        iconView.image = application.icon
 
         addSubview(iconView)
 
         NSLayoutConstraint.activate([
-            widthAnchor.constraint(equalToConstant: 24),
-            heightAnchor.constraint(equalToConstant: 24),
+            widthAnchor.constraint(equalToConstant: iconSize),
+            heightAnchor.constraint(equalToConstant: iconSize),
             iconView.leadingAnchor.constraint(equalTo: leadingAnchor),
             iconView.trailingAnchor.constraint(equalTo: trailingAnchor),
             iconView.topAnchor.constraint(equalTo: topAnchor),

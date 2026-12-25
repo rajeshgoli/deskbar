@@ -9,7 +9,10 @@ final class AppsLauncherButtonView: NSView {
         }
     }
 
-    init() {
+    private let settings: TaskbarSettings
+
+    init(settings: TaskbarSettings) {
+        self.settings = settings
         super.init(frame: .zero)
 
         translatesAutoresizingMaskIntoConstraints = false
@@ -27,7 +30,7 @@ final class AppsLauncherButtonView: NSView {
     }
 
     override var intrinsicContentSize: NSSize {
-        NSSize(width: 36, height: 32)
+        NSSize(width: settings.launcherWidth, height: settings.buttonHeight)
     }
 
     override func updateTrackingAreas() {
@@ -80,13 +83,13 @@ final class AppsLauncherButtonView: NSView {
         addSubview(iconView)
 
         NSLayoutConstraint.activate([
-            widthAnchor.constraint(equalToConstant: 36),
-            heightAnchor.constraint(equalToConstant: 32),
+            widthAnchor.constraint(equalToConstant: settings.launcherWidth),
+            heightAnchor.constraint(equalToConstant: settings.buttonHeight),
 
             iconView.centerXAnchor.constraint(equalTo: centerXAnchor),
             iconView.centerYAnchor.constraint(equalTo: centerYAnchor),
-            iconView.widthAnchor.constraint(equalToConstant: 28),
-            iconView.heightAnchor.constraint(equalToConstant: 28)
+            iconView.widthAnchor.constraint(equalToConstant: settings.effectiveIconSize),
+            iconView.heightAnchor.constraint(equalToConstant: settings.effectiveIconSize)
         ])
     }
 

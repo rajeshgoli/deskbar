@@ -31,6 +31,13 @@ final class SettingsView: NSView {
 
     private let taskbarHeightSlider = NSSlider(value: 40, minValue: 32, maxValue: 60, target: nil, action: nil)
     private let layoutModePopupButton = NSPopUpButton()
+    private let iconSizeSlider = NSSlider(
+        value: TaskbarSettings.defaultIconSize,
+        minValue: TaskbarSettings.iconSizeRange.lowerBound,
+        maxValue: TaskbarSettings.iconSizeRange.upperBound,
+        target: nil, action: nil
+    )
+    private let iconSizeValue = NSTextField(labelWithString: "")
     private let titleFontSizeSlider = NSSlider(value: 12, minValue: 8, maxValue: 18, target: nil, action: nil)
     private let maxTaskWidthSlider = NSSlider(value: 200, minValue: 100, maxValue: 400, target: nil, action: nil)
     private let showTitlesCheckbox = NSButton(checkboxWithTitle: "Show titles", target: nil, action: nil)
@@ -130,11 +137,16 @@ final class SettingsView: NSView {
             makeLabeledControlRow(label: "Dock mode", control: dockModePopupButton)
         ])
 
+        let iconSizeRow = makeLabeledControlRow(label: "Icon size", control: iconSizeSlider)
+        iconSizeValue.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+        iconSizeValue.textColor = .secondaryLabelColor
+        iconSizeRow.addArrangedSubview(iconSizeValue)
         let appearanceTab = NSTabViewItem(identifier: "appearance")
         appearanceTab.label = "Appearance"
         appearanceTab.view = makeFormView(rows: [
             makeLabeledControlRow(label: "DeskBar layout", control: layoutModePopupButton),
             makeLabeledControlRow(label: "Taskbar height", control: taskbarHeightSlider),
+            iconSizeRow,
             makeLabeledControlRow(label: "Title font size", control: titleFontSizeSlider),
             makeLabeledControlRow(label: "Max task width", control: maxTaskWidthSlider),
             makeCheckboxRow(showTitlesCheckbox),
@@ -328,6 +340,12 @@ final class SettingsView: NSView {
         dockModePopupButton.target = self
         dockModePopupButton.action = #selector(dockModeChanged(_:))
 
+        iconSizeSlider.target = self
+        iconSizeSlider.action = #selector(iconSizeChanged(_:))
+        iconSizeSlider.isContinuous = true
+        iconSizeSlider.identifier = NSUserInterfaceItemIdentifier("DeskBar.iconSize")
+        iconSizeSlider.setAccessibilityLabel("Icon size")
+        iconSizeSlider.toolTip = "24–48 pt. Increase taskbar height if the icons are limited by the bar."
         taskbarHeightSlider.target = self
         taskbarHeightSlider.action = #selector(taskbarHeightChanged(_:))
 
@@ -470,6 +488,17 @@ final class SettingsView: NSView {
                 }
 
                 self?.dockModePopupButton.selectItem(at: index)
+            }
+            .store(in: &cancellables)
+
+        settings.$iconSize.combineLatest(settings.$taskbarHeight)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] requested, height in
+                guard let self else { return }
+                let actual = TaskbarSettings.displayedIconSize(requested, height: height)
+                self.iconSizeSlider.doubleValue = requested
+                self.iconSizeValue.stringValue = "\(Int(requested)) pt" +
+                    (actual < requested ? " (\(Int(actual)) pt shown)" : "")
             }
             .store(in: &cancellables)
 
@@ -818,7 +847,7 @@ final class SettingsView: NSView {
         return row
     }
 
-    private func makeLabeledControlRow(label: String, control: NSControl) -> NSView {
+    private func makeLabeledControlRow(label: String, control: NSControl) -> NSStackView {
         let textLabel = NSTextField(labelWithString: label)
         textLabel.alignment = .left
 
@@ -1239,6 +1268,12 @@ final class SettingsView: NSView {
         default:
             settings.dockMode = .independent
         }
+    }
+
+    @objc
+    private func iconSizeChanged(_ sender: NSSlider) {
+        sender.doubleValue = sender.doubleValue.rounded()
+        settings.setIconSize(sender.doubleValue)
     }
 
     @objc

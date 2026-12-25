@@ -272,20 +272,24 @@ final class TaskButtonView: NSView, NSDraggingSource {
         usesAdaptiveWidth ? adaptiveTaskWidth : fullTaskWidth
     }
 
+    private var iconGrowth: CGFloat { settings.effectiveIconSize - TaskbarSettings.defaultIconSize }
+
     private var fullTaskWidth: CGFloat {
+        if !settings.showTitles { return adaptiveTaskWidth }
+        let fullWidth = max(maxWidth, minimumTaskWidth(usesAdaptiveWidth: false))
         guard agentAnnotation != nil else {
-            return maxWidth
+            return fullWidth
         }
 
         let friendlyName = resolvedTitle().trimmingCharacters(in: .whitespacesAndNewlines)
         guard !friendlyName.isEmpty else {
-            return maxWidth
+            return fullWidth
         }
 
         let font = titleLabel.font ?? NSFont.systemFont(ofSize: settings.titleFontSize)
         let textWidth = Self.measuredTextWidth(friendlyName, font: font)
-        let extraWidth: CGFloat = showsPluginActionButton ? 106 : 76
-        return min(max(maxWidth, ceil(textWidth + extraWidth + waitingActionExtraWidth)), 340)
+        let extraWidth: CGFloat = (showsPluginActionButton ? 106 : 76) + iconGrowth
+        return min(max(fullWidth, ceil(textWidth + extraWidth + waitingActionExtraWidth)), 340)
     }
 
     private var adaptiveTaskWidth: CGFloat {
@@ -296,7 +300,8 @@ final class TaskButtonView: NSView, NSDraggingSource {
             showsTitles: settings.showTitles,
             showsPluginActionButton: showsPluginActionButton,
             isAgentWindow: agentAnnotation != nil,
-            pluginActionExtraWidth: waitingActionExtraWidth
+            pluginActionExtraWidth: waitingActionExtraWidth,
+            iconSize: settings.effectiveIconSize
         )
     }
 
@@ -330,20 +335,22 @@ final class TaskButtonView: NSView, NSDraggingSource {
         showsTitles: Bool,
         showsPluginActionButton: Bool,
         isAgentWindow: Bool,
-        pluginActionExtraWidth: CGFloat = 0
+        pluginActionExtraWidth: CGFloat = 0,
+        iconSize: CGFloat = TaskbarSettings.defaultIconSize
     ) -> CGFloat {
-        let minimumWidth = showsPluginActionButton ? minimumPluginActionTaskWidth : minimumTaskWidth
+        let growth = iconSize - TaskbarSettings.defaultIconSize
+        let minimumWidth = (showsPluginActionButton ? minimumPluginActionTaskWidth : minimumTaskWidth) + growth
         guard showsTitles else {
-            return minimumWidth
+            return showsPluginActionButton ? minimumWidth : max(minimumTaskWidth, iconSize + 16)
         }
 
         let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let textWidth = trimmedTitle.isEmpty ? 0 : measuredTextWidth(trimmedTitle, font: font)
-        let extraWidth: CGFloat = showsPluginActionButton ? 106 : 56
+        let extraWidth: CGFloat = (showsPluginActionButton ? 106 : 56) + growth
         let maximumWidth = isAgentWindow ? min(max(maxWidth, 240), 340) : maxWidth
         return min(
             max(minimumWidth, ceil(textWidth + extraWidth + pluginActionExtraWidth)),
-            maximumWidth
+            max(minimumWidth, maximumWidth)
         )
     }
 
@@ -360,7 +367,7 @@ final class TaskButtonView: NSView, NSDraggingSource {
         let titleThreshold = showsPluginActionButton
             ? Self.minimumPluginActionTaskWidth
             : Self.minimumTaskWidth
-        return effectiveTaskWidth < titleThreshold
+        return effectiveTaskWidth < titleThreshold + iconGrowth
     }
 
     private var showsPluginActionButton: Bool {
@@ -368,7 +375,7 @@ final class TaskButtonView: NSView, NSDraggingSource {
     }
 
     private var showsInlinePluginActionButton: Bool {
-        showsPluginActionButton && effectiveTaskWidth >= Self.minimumInlinePluginActionTaskWidth
+        showsPluginActionButton && effectiveTaskWidth >= Self.minimumInlinePluginActionTaskWidth + iconGrowth
     }
 
     private var hasPluginMenu: Bool {
@@ -440,7 +447,7 @@ final class TaskButtonView: NSView, NSDraggingSource {
     }
 
     override var intrinsicContentSize: NSSize {
-        return NSSize(width: effectiveTaskWidth, height: 32)
+        return NSSize(width: effectiveTaskWidth, height: settings.buttonHeight)
     }
 
     func setWidthMode(usesAdaptiveWidth: Bool, widthCap: CGFloat?) {
@@ -685,8 +692,8 @@ final class TaskButtonView: NSView, NSDraggingSource {
 
             iconDefaultLeadingConstraint,
             iconView.centerYAnchor.constraint(equalTo: centerYAnchor),
-            iconView.widthAnchor.constraint(equalToConstant: 24),
-            iconView.heightAnchor.constraint(equalToConstant: 24),
+            iconView.widthAnchor.constraint(equalToConstant: settings.effectiveIconSize),
+            iconView.heightAnchor.constraint(equalToConstant: settings.effectiveIconSize),
 
             titleLeadingConstraint,
             titleTrailingConstraint,
@@ -1165,7 +1172,7 @@ final class TaskButtonView: NSView, NSDraggingSource {
             return nil
         }
 
-        let widthWithText = Self.minimumInlinePluginActionTaskWidth + waitingActionExtraWidth
+        let widthWithText = Self.minimumInlinePluginActionTaskWidth + iconGrowth + waitingActionExtraWidth
         return effectiveTaskWidth >= widthWithText ? waitingDecoration.badgeText : nil
     }
 
@@ -1260,10 +1267,11 @@ final class TaskButtonView: NSView, NSDraggingSource {
 
     private func minimumTaskWidth(usesAdaptiveWidth: Bool) -> CGFloat {
         if usesAdaptiveWidth {
-            return showsPluginActionButton ? Self.minimumAdaptivePluginActionTaskWidth : Self.minimumAdaptiveTaskWidth
+            return (showsPluginActionButton ? Self.minimumAdaptivePluginActionTaskWidth : Self.minimumAdaptiveTaskWidth) + iconGrowth
         }
 
-        return showsPluginActionButton ? Self.minimumPluginActionTaskWidth : Self.minimumTaskWidth
+        if !settings.showTitles { return adaptiveTaskWidth }
+        return (showsPluginActionButton ? Self.minimumPluginActionTaskWidth : Self.minimumTaskWidth) + iconGrowth
     }
 
     @objc
@@ -1502,9 +1510,9 @@ final class TaskButtonView: NSView, NSDraggingSource {
     /// measured against the width this button actually gets rather than the
     /// width it asked for.
     private var availableActivityBadgeWidth: CGFloat {
-        // 3pt leading inset, the 3pt status bar, its 5pt gap, the 24pt icon, and
+        // 3pt leading inset, the 3pt status bar, its 5pt gap, the app icon, and
         // a 6pt gap before the badge's own 6pt trailing inset.
-        var leadingContentWidth: CGFloat = 41
+        var leadingContentWidth: CGFloat = 17 + settings.effectiveIconSize
         if showsInlinePluginActionButton {
             // The pill sits ahead of all of that, at an 8pt leading inset.
             leadingContentWidth += 5 + pluginActionButton.preferredWidth
