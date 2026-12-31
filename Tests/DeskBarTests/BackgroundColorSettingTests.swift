@@ -20,6 +20,18 @@ struct BackgroundColorSettingTests {
     }
 
     @Test
+    func picksTheTextThatContrastsBetterOnSaturatedColours() {
+        // Summing the gamma-encoded channels called these dark, yet black text
+        // contrasts better on them: 7.7:1 against 2.7:1 for white on #FF4CFF.
+        #expect(StoredColor(hex: "#FF4CFF")?.isDark == false)
+        #expect(StoredColor(hex: "#767676")?.isDark == false)
+        // Deep colours still ask for light text.
+        #expect(StoredColor(hex: "#5A5A5A")?.isDark == true)
+        #expect(StoredColor(hex: "#0000FF")?.isDark == true)
+        #expect(StoredColor(hex: "#800000")?.isDark == true)
+    }
+
+    @Test
     func defaultsToTheSystemMaterialAndPersistsTheChoice() {
         let suiteName = "BackgroundColorSettingTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!

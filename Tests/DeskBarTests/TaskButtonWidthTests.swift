@@ -56,6 +56,29 @@ struct TaskButtonWidthTests {
     }
 
     @Test
+    func smActionWidthsKeepTheirValuesAtTheDefaultIconSize() {
+        #expect(TaskButtonView.minimumPluginActionTaskWidth(forIconSize: 24) == 88)
+        #expect(TaskButtonView.minimumAdaptivePluginActionTaskWidth(forIconSize: 24) == 32)
+        #expect(TaskButtonView.minimumInlinePluginActionTaskWidth(forIconSize: 24) == 72)
+    }
+
+    @Test
+    func smActionWidthsLeaveRoomForLargerIcons() {
+        // The pill leads the icon by about 39 pt, so a 64 pt icon needs a
+        // button wider than the fixed 88 pt, and wider than its own icon.
+        let iconSize: CGFloat = 64
+        #expect(TaskButtonView.minimumPluginActionTaskWidth(forIconSize: iconSize) == 128)
+        #expect(TaskButtonView.minimumInlinePluginActionTaskWidth(forIconSize: iconSize) == 112)
+        #expect(
+            TaskButtonView.minimumAdaptivePluginActionTaskWidth(forIconSize: iconSize)
+                == TaskButtonView.minimumAdaptiveTaskWidth(forIconSize: iconSize)
+        )
+        #expect(TaskButtonView.minimumAdaptivePluginActionTaskWidth(forIconSize: iconSize) > iconSize)
+        // Wherever the pill shows inline, the icon after it still fits.
+        #expect(TaskButtonView.minimumInlinePluginActionTaskWidth(forIconSize: iconSize) >= 39 + iconSize)
+    }
+
+    @Test
     func measuredTextWidthMatchesDirectMeasurementAndCachesRepeatedCalls() {
         let font = NSFont.systemFont(ofSize: TaskbarSettings.defaultTitleFontSize)
         let title = "Set up new Mac Studio \(UUID().uuidString)"

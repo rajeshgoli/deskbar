@@ -67,6 +67,10 @@ final class TaskbarContentView: NSView {
     private var lastAppliedTrayVisibleApplicationCapacity: Int?
     private var lastAppliedUsesCompactOuterInsets = false
     private var lastAppliedTaskZoneContainerWidth: CGFloat?
+    /// Set when every task button has been replaced, so the next responsive
+    /// pass hands the new buttons the width mode even if the layout state is
+    /// unchanged: a new button starts with full width and no cap.
+    private var needsTaskWidthModeReapply = false
     private var responsiveWidthUpdateScheduled = false
     private var lastResponsiveLayoutContentWidth: CGFloat?
     private var isActivityModeActive = false
@@ -670,6 +674,7 @@ final class TaskbarContentView: NSView {
                 }
                 // Task views pin their size when created; rebuild them at the new size.
                 Array(self.taskItemViews.keys).forEach { self.removeCachedTaskItemView(for: $0) }
+                self.needsTaskWidthModeReapply = true
                 self.rebuildTaskZone()
                 self.updateTaskbarLayout()
                 self.schedulePreferredWidthNotification()
@@ -1836,6 +1841,7 @@ final class TaskbarContentView: NSView {
             lastAppliedTrayVisibleApplicationCapacity != trayVisibleApplicationCapacity ||
             lastAppliedUsesCompactOuterInsets != usesCompactOuterInsets
         let layoutStateChanged =
+            needsTaskWidthModeReapply ||
             lastAppliedUsesAdaptiveTaskLayout != usesAdaptiveTaskLayout ||
             !approximatelyEqual(lastAppliedTaskWidthCap, widthCap) ||
             !approximatelyEqual(lastAppliedTaskZoneContainerWidth, taskZoneContainerWidth) ||
@@ -1845,6 +1851,7 @@ final class TaskbarContentView: NSView {
             return
         }
 
+        needsTaskWidthModeReapply = false
         lastAppliedUsesAdaptiveTaskLayout = usesAdaptiveTaskLayout
         lastAppliedTaskWidthCap = widthCap
         lastAppliedTrayVisibleApplicationCapacity = trayVisibleApplicationCapacity
@@ -3094,7 +3101,9 @@ private final class TaskZoneGroupContainerView: NSView {
         stackView.translatesAutoresizingMaskIntoConstraints = false
         stackView.orientation = .horizontal
         stackView.alignment = .centerY
-        stackView.spacing = 8
+        // The Icon spacing setting, as between the task zone's own buttons.
+        // A change rebuilds every group, so it is read once here.
+        stackView.spacing = IconMetrics.itemSpacing
         stackView.edgeInsets = NSEdgeInsetsZero
         stackView.distribution = .fill
         addSubview(stackView)
