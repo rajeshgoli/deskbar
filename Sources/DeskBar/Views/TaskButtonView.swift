@@ -58,7 +58,29 @@ final class TaskButtonView: NSView, NSDraggingSource {
     static func minimumAdaptiveTaskWidth(forIconSize iconSize: CGFloat) -> CGFloat {
         max(minimumAdaptiveTaskWidth, iconSize + 8)
     }
-    private static let minimumInlinePluginActionTaskWidth: CGFloat = 72
+
+    // A button with an SM action puts its pill ahead of the icon: the pill at
+    // an 8 pt inset, 20 pt wide, then the status bar, so the icon starts near
+    // x = 39. The SM widths below are that lead plus the icon, and match the
+    // fixed values at the default 24 pt icon.
+
+    /// The narrowest titled button with an SM action.
+    static func minimumPluginActionTaskWidth(forIconSize iconSize: CGFloat) -> CGFloat {
+        max(minimumPluginActionTaskWidth, iconSize + 64)
+    }
+
+    /// The narrowest a button with an SM action gets on a full taskbar. Below
+    /// the inline width the pill is hidden and the icon sits where it does on
+    /// any button, so this is the ordinary adaptive minimum.
+    static func minimumAdaptivePluginActionTaskWidth(forIconSize iconSize: CGFloat) -> CGFloat {
+        max(minimumAdaptivePluginActionTaskWidth, minimumAdaptiveTaskWidth(forIconSize: iconSize))
+    }
+
+    /// The narrowest button that still shows its SM pill inline, ahead of the icon.
+    static func minimumInlinePluginActionTaskWidth(forIconSize iconSize: CGFloat) -> CGFloat {
+        max(minimumInlinePluginActionTaskWidth, iconSize + 48)
+    }
+    static let minimumInlinePluginActionTaskWidth: CGFloat = 72
     private static var activeHoverView: TaskButtonView?
 
     /// Memoizes `NSString.size(withAttributes:)` results. Title measurement is
@@ -359,7 +381,7 @@ final class TaskButtonView: NSView, NSDraggingSource {
         pluginActionExtraWidth: CGFloat = 0
     ) -> CGFloat {
         let minimumWidth = showsPluginActionButton
-            ? minimumPluginActionTaskWidth
+            ? minimumPluginActionTaskWidth(forIconSize: IconMetrics.iconSize)
             : minimumTaskWidth(forIconSize: IconMetrics.iconSize)
         guard showsTitles else {
             return minimumWidth
@@ -386,7 +408,7 @@ final class TaskButtonView: NSView, NSDraggingSource {
         }
 
         let titleThreshold = showsPluginActionButton
-            ? Self.minimumPluginActionTaskWidth
+            ? Self.minimumPluginActionTaskWidth(forIconSize: IconMetrics.iconSize)
             : Self.minimumTaskWidth(forIconSize: IconMetrics.iconSize)
         return effectiveTaskWidth < titleThreshold
     }
@@ -396,7 +418,8 @@ final class TaskButtonView: NSView, NSDraggingSource {
     }
 
     private var showsInlinePluginActionButton: Bool {
-        showsPluginActionButton && effectiveTaskWidth >= Self.minimumInlinePluginActionTaskWidth
+        showsPluginActionButton
+            && effectiveTaskWidth >= Self.minimumInlinePluginActionTaskWidth(forIconSize: IconMetrics.iconSize)
     }
 
     private var hasPluginMenu: Bool {
@@ -1153,6 +1176,9 @@ final class TaskButtonView: NSView, NSDraggingSource {
         toolTip = resolvedToolTip()
         setAccessibilityLabel(resolvedAccessibilityLabel())
         iconView.image = displayIcon()
+        // Recorded wherever the icon is drawn, the first draw in init included,
+        // so turning unread counts off redraws a button that showed a count.
+        renderedBadgeLabel = UnreadBadges.label(for: windowInfo.bundleIdentifier)
         iconView.alphaValue = iconAlpha()
         updateTaskButtonPluginActionButton()
         updateTitleVisibility()
@@ -1210,7 +1236,8 @@ final class TaskButtonView: NSView, NSDraggingSource {
             return nil
         }
 
-        let widthWithText = Self.minimumInlinePluginActionTaskWidth + waitingActionExtraWidth
+        let widthWithText = Self.minimumInlinePluginActionTaskWidth(forIconSize: IconMetrics.iconSize)
+            + waitingActionExtraWidth
         return effectiveTaskWidth >= widthWithText ? waitingDecoration.badgeText : nil
     }
 
@@ -1262,7 +1289,6 @@ final class TaskButtonView: NSView, NSDraggingSource {
         self.windowInfo = windowInfo
         self.isActive = isActive
         self.hasBadge = hasBadge
-        renderedBadgeLabel = UnreadBadges.label(for: windowInfo.bundleIdentifier)
         self.isAccessibilityAvailable = isAccessibilityAvailable
         self.runtimeState = runtimeState
         self.showsActivityOverlay = showsActivityOverlay
@@ -1319,12 +1345,12 @@ final class TaskButtonView: NSView, NSDraggingSource {
 
         if usesAdaptiveWidth {
             return showsPluginActionButton
-                ? Self.minimumAdaptivePluginActionTaskWidth
+                ? Self.minimumAdaptivePluginActionTaskWidth(forIconSize: IconMetrics.iconSize)
                 : Self.minimumAdaptiveTaskWidth(forIconSize: IconMetrics.iconSize)
         }
 
         return showsPluginActionButton
-            ? Self.minimumPluginActionTaskWidth
+            ? Self.minimumPluginActionTaskWidth(forIconSize: IconMetrics.iconSize)
             : Self.minimumTaskWidth(forIconSize: IconMetrics.iconSize)
     }
 
@@ -1564,9 +1590,9 @@ final class TaskButtonView: NSView, NSDraggingSource {
     /// measured against the width this button actually gets rather than the
     /// width it asked for.
     private var availableActivityBadgeWidth: CGFloat {
-        // 3pt leading inset, the 3pt status bar, its 5pt gap, the 24pt icon, and
+        // 3pt leading inset, the 3pt status bar, its 5pt gap, the icon, and
         // a 6pt gap before the badge's own 6pt trailing inset.
-        var leadingContentWidth: CGFloat = 41
+        var leadingContentWidth: CGFloat = 17 + IconMetrics.iconSize
         if showsInlinePluginActionButton {
             // The pill sits ahead of all of that, at an 8pt leading inset.
             leadingContentWidth += 5 + pluginActionButton.preferredWidth

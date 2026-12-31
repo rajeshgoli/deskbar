@@ -53,8 +53,22 @@ struct StoredColor: Equatable {
         NSColor(srgbRed: red, green: green, blue: blue, alpha: alpha)
     }
 
-    /// Relative luminance, used to pick light or dark text over the colour.
-    var isDark: Bool {
-        0.2126 * red + 0.7152 * green + 0.0722 * blue < 0.5
+    /// WCAG relative luminance: the sRGB channels are gamma-encoded, so they
+    /// are linearised before weighting.
+    var relativeLuminance: CGFloat {
+        func linear(_ channel: CGFloat) -> CGFloat {
+            let c = min(max(channel, 0), 1)
+            return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
     }
+
+    /// Whether light text contrasts better than dark text over the colour.
+    /// White's contrast ratio is 1.05 / (L + 0.05) and black's is
+    /// (L + 0.05) / 0.05; they are equal where (L + 0.05)^2 = 0.0525.
+    var isDark: Bool {
+        relativeLuminance < Self.equalContrastLuminance
+    }
+
+    static let equalContrastLuminance: CGFloat = 0.0525.squareRoot() - 0.05
 }

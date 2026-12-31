@@ -979,8 +979,10 @@ final class SettingsView: NSView {
         reloadBlacklistEntries()
     }
 
+    /// A tab's rows, top-aligned in a vertical scroll view. The Settings
+    /// window has a fixed height, so a tab with more rows than fit scrolls
+    /// instead of pushing its last rows out of reach.
     private func makeFormView(rows: [NSView]) -> NSView {
-        let container = NSView()
         let stackView = NSStackView(views: rows)
         stackView.orientation = .vertical
         stackView.alignment = .leading
@@ -988,15 +990,33 @@ final class SettingsView: NSView {
         stackView.spacing = 12
         stackView.translatesAutoresizingMaskIntoConstraints = false
 
-        container.addSubview(stackView)
+        let documentView = SettingsFormDocumentView()
+        documentView.translatesAutoresizingMaskIntoConstraints = false
+        documentView.addSubview(stackView)
         NSLayoutConstraint.activate([
-            stackView.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 20),
-            stackView.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -20),
-            stackView.topAnchor.constraint(equalTo: container.topAnchor, constant: 20),
-            stackView.bottomAnchor.constraint(lessThanOrEqualTo: container.bottomAnchor, constant: -20)
+            stackView.leadingAnchor.constraint(equalTo: documentView.leadingAnchor, constant: 20),
+            stackView.trailingAnchor.constraint(equalTo: documentView.trailingAnchor, constant: -20),
+            stackView.topAnchor.constraint(equalTo: documentView.topAnchor, constant: 20),
+            stackView.bottomAnchor.constraint(equalTo: documentView.bottomAnchor, constant: -20)
         ])
 
-        return container
+        let scrollView = NSScrollView()
+        scrollView.hasVerticalScroller = true
+        scrollView.hasHorizontalScroller = false
+        scrollView.autohidesScrollers = true
+        scrollView.drawsBackground = false
+        scrollView.borderType = .noBorder
+        scrollView.documentView = documentView
+
+        // The rows take the scroll view's width; their height decides whether it scrolls.
+        let clipView = scrollView.contentView
+        NSLayoutConstraint.activate([
+            documentView.leadingAnchor.constraint(equalTo: clipView.leadingAnchor),
+            documentView.trailingAnchor.constraint(equalTo: clipView.trailingAnchor),
+            documentView.topAnchor.constraint(equalTo: clipView.topAnchor)
+        ])
+
+        return scrollView
     }
 
     private func makeCheckboxRow(_ checkbox: NSButton) -> NSView {
@@ -1980,4 +2000,10 @@ extension SettingsView: NSTableViewDataSource, NSTableViewDelegate {
 
         return true
     }
+}
+
+/// Document view of a Settings tab's scroll view. Flipped, so rows start at
+/// the top when the tab is taller than they are.
+private final class SettingsFormDocumentView: NSView {
+    override var isFlipped: Bool { true }
 }
