@@ -543,6 +543,7 @@ Settings table:
 | Drag reorder | true |
 | Keep apps in a fixed order | false |
 | Middle-click closes | true |
+| Show unread counts on app icons | false |
 | Thumbnail size | 200pt |
 | Use a custom background color | false |
 | Background color | `#000000FF` (sRGB, `#RRGGBBAA`) |
